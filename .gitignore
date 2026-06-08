@@ -1,0 +1,27 @@
+# Virtual environment
+venv/
+.venv/
+Env/
+env/
+
+# Python caching
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment variables (contains API keys)
+.env
+
+# Uploaded documents
+uploads/
+
+# Local vector database storage
+faiss_db/
+
+# Scratch/temporary files
+scratch/
+check_pdf.py
+check_search.py
+check_llm_response.py
+sample.pptx
