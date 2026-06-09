@@ -39,6 +39,27 @@ class DocumentLoader:
         return docs
 
     @staticmethod
+    def _extract_text_from_shape(shape, text_parts: List[str]) -> None:
+        """Recursively extracts text from a shape (handles tables, groups, and text frames)."""
+        # Handle group shapes (recursive check)
+        if hasattr(shape, "shapes"):
+            for sub_shape in shape.shapes:
+                DocumentLoader._extract_text_from_shape(sub_shape, text_parts)
+        # Handle tables
+        elif shape.has_table:
+            for row in shape.table.rows:
+                for cell in row.cells:
+                    if cell.text and cell.text.strip():
+                        text_parts.append(cell.text.strip())
+        # Handle shapes with text frames
+        elif shape.has_text_frame:
+            if shape.text_frame.text and shape.text_frame.text.strip():
+                text_parts.append(shape.text_frame.text.strip())
+        # Fallback for standard text attributes
+        elif hasattr(shape, "text") and shape.text and shape.text.strip():
+            text_parts.append(shape.text.strip())
+
+    @staticmethod
     def _load_pptx(file_path: str) -> List[Document]:
         """Loads a PPTX file and returns a list of Document objects (one per slide)."""
         docs = []
@@ -56,8 +77,7 @@ class DocumentLoader:
         for slide_num, slide in enumerate(prs.slides, start=1):
             slide_text_parts = []
             for shape in slide.shapes:
-                if hasattr(shape, "text") and shape.text.strip():
-                    slide_text_parts.append(shape.text.strip())
+                DocumentLoader._extract_text_from_shape(shape, slide_text_parts)
             
             slide_text = "\n".join(slide_text_parts)
             if slide_text.strip():
@@ -69,3 +89,4 @@ class DocumentLoader:
                 docs.append(Document(page_content=slide_text, metadata=metadata))
                 
         return docs
+

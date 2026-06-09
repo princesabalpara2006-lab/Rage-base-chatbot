@@ -169,6 +169,8 @@ if "summary" not in st.session_state:
     st.session_state.summary = None
 if "suggested_questions" not in st.session_state:
     st.session_state.suggested_questions = []
+if "first_chunks" not in st.session_state:
+    st.session_state.first_chunks = []
 if "temp_file_path" not in st.session_state:
     st.session_state.temp_file_path = None
 if "show_typing" not in st.session_state:
@@ -190,6 +192,7 @@ def full_reset():
     st.session_state.vector_store = None
     st.session_state.summary = None
     st.session_state.suggested_questions = []
+    st.session_state.first_chunks = []
     if st.session_state.temp_file_path and os.path.exists(st.session_state.temp_file_path):
         try:
             os.remove(st.session_state.temp_file_path)
@@ -246,9 +249,20 @@ if uploaded_file is not None:
                 with st.spinner("Extracting text from document..."):
                     docs = DocumentLoader.load_document(temp_path)
                     
+                # Check if text was successfully extracted to prevent FAISS crashes
+                if not docs or all(not (doc.page_content or "").strip() for doc in docs):
+                    st.sidebar.error("No readable text could be extracted from this document. Please upload a different file.")
+                    full_reset()
+                    st.stop()
+                    
                 with st.spinner("Splitting text into chunks..."):
                     splitter = DocumentSplitter(chunk_size=800, chunk_overlap=150)
                     chunks = splitter.split_documents(docs)
+                    
+                if not chunks:
+                    st.sidebar.error("No text chunks could be generated from this document.")
+                    full_reset()
+                    st.stop()
                     
                 with st.spinner("Building FAISS vector index..."):
                     vs_manager = VectorStoreManager()
@@ -257,6 +271,7 @@ if uploaded_file is not None:
                 # Store in session state
                 st.session_state.vector_store = vector_store
                 st.session_state.processed_filename = filename
+                st.session_state.first_chunks = [c.page_content for c in chunks[:6]]
                 
                 # Calculate Metadata
                 total_chars = sum(len(doc.page_content) for doc in docs)
@@ -282,7 +297,7 @@ if uploaded_file is not None:
                             temperature=0.0
                         )
                         # Fetch context for question generation (first 5 chunks)
-                        sample_context = "\n\n".join([c.page_content for c in chunks[:5]])
+                        sample_context = "\n\n".join(st.session_state.first_chunks[:5])
                         suggest_prompt_template = get_suggest_questions_prompt()
                         prompt = suggest_prompt_template.format(context=sample_context)
                         
@@ -317,6 +332,35 @@ else:
 # Show file metadata in Sidebar
 if st.session_state.processed_filename and st.session_state.doc_metadata:
     meta = st.session_state.doc_metadata
+    
+    # Dynamically generate suggested questions if the API key is now available but questions haven't been generated yet
+    if groq_api_key and not st.session_state.suggested_questions and st.session_state.first_chunks:
+        try:
+            llm = ChatGroq(
+                groq_api_key=groq_api_key,
+                model_name="llama-3.1-8b-instant",
+                temperature=0.0
+            )
+            sample_context = "\n\n".join(st.session_state.first_chunks[:5])
+            suggest_prompt_template = get_suggest_questions_prompt()
+            prompt = suggest_prompt_template.format(context=sample_context)
+            response = llm.invoke(prompt)
+            lines = response.content.strip().split("\n")
+            questions = []
+            for line in lines:
+                cleaned = line.strip()
+                if cleaned and (cleaned[0].isdigit() or cleaned.startswith("-")):
+                    parts = cleaned.split(".", 1)
+                    if len(parts) > 1:
+                        cleaned = parts[1].strip()
+                    else:
+                        cleaned = cleaned.lstrip("- ").strip()
+                if cleaned:
+                    questions.append(cleaned)
+            st.session_state.suggested_questions = questions[:5]
+        except Exception:
+            pass
+
     st.sidebar.markdown("---")
     st.sidebar.markdown('<div class="sidebar-header">📊 Document Stats</div>', unsafe_allow_html=True)
     st.sidebar.markdown(f'<div class="sidebar-info-label">Filename</div><div class="sidebar-info-val">{meta["filename"]}</div>', unsafe_allow_html=True)
@@ -337,12 +381,8 @@ if st.session_state.processed_filename and st.session_state.doc_metadata:
                         model_name="llama-3.1-8b-instant",
                         temperature=0.0
                     )
-                    # Use a slice of document chunks for summary
-                    # Depending on document size, take first 6 chunks
-                    vs = st.session_state.vector_store
-                    # Get some index content
-                    all_docs = vs.similarity_search("", k=min(6, meta["total_chunks"]))
-                    sample_context = "\n\n".join([doc.page_content for doc in all_docs])
+                    # Use stored representative chunks for summary
+                    sample_context = "\n\n".join(st.session_state.first_chunks)
                     
                     summarize_prompt_template = get_summarize_prompt()
                     prompt = summarize_prompt_template.format(context=sample_context)

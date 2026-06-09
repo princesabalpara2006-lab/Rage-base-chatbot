@@ -1,0 +1,28 @@
+# Render Blueprint configuration file for DocuMind RAG
+# You can deploy either the Docker-based service or the Native Python service.
+# To deploy, go to the Render Dashboard, select "Blueprints", and connect your repository.
+
+services:
+  # Option 1: Docker-based Deployment (Recommended - faster startup, pre-cached models)
+  - type: web
+    name: documind-rag-docker
+    env: docker
+    plan: free
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false # Set this in the Render dashboard to your Groq API key
+      - key: PORT
+        value: 10000
+
+  # Option 2: Native Python-based Deployment
+  - type: web
+    name: documind-rag-native
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run app.py --server.port $PORT --server.address 0.0.0.0
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false # Set this in the Render dashboard to your Groq API key
+      - key: PYTHON_VERSION
+        value: 3.10.12 # Render supports Python 3.7 to 3.11

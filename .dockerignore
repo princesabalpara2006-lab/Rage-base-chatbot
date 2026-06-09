@@ -1,0 +1,25 @@
+# Ignore git repository details
+.git
+.gitignore
+
+# Ignore python virtual environments
+venv/
+.venv/
+env/
+.env
+
+# Ignore python cache files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Ignore local database/index or uploads files
+uploads/
+*.faiss
+*.pkl
+
+# Ignore development documentation/notebooks or IDE settings
+.idea/
+.vscode/
+.gemini/

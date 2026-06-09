@@ -96,3 +96,48 @@ After running, Streamlit will open the app automatically in your default web bro
 3. **Embeddings & Vectorstore**: `rag/embeddings.py` creates normalized vector representations. `rag/vectorstore.py` builds a local FAISS index.
 4. **Retrieval with Thresholding**: `rag/retriever.py` searches the index and applies an L2 distance threshold filter of `1.8` (allowing matches with lower semantic alignment to pass for LLM reasoning). Weak matches are immediately rejected.
 5. **Answer Generation**: If matches pass the threshold, the relevant context is structured into the LLM system prompt in `rag/prompt.py`. Llama 3.1 answers strictly based on this context.
+
+---
+
+## 🌐 Deployment on Render
+
+This project is pre-configured for easy deployment on [Render](https://render.com) using the provided `render.yaml` Blueprint file or custom manual configuration.
+
+### Option 1: Docker-based Deployment (Recommended)
+This is the recommended method because the Sentence Transformers embedding model is pre-downloaded and baked directly into the Docker image during the build phase. This results in faster startup times and eliminates runtime model download overhead.
+
+1. **Blueprint Deployment**:
+   - Go to your Render Dashboard.
+   - Click **New** -> **Blueprint**.
+   - Connect your GitHub/GitLab repository.
+   - Render will automatically read `render.yaml` and prompt you to deploy the `documind-rag-docker` service.
+   - Enter your `GROQ_API_KEY` in the environment variables when prompted.
+   - Click **Approve**.
+
+2. **Manual Web Service Deployment**:
+   - Click **New** -> **Web Service**.
+   - Connect your repository.
+   - Choose **Docker** as the runtime.
+   - Add the following environment variables:
+     - `GROQ_API_KEY`: `your_groq_api_key`
+     - `PORT`: `10000` (or leave empty; Render defaults to `10000` and injects the `PORT` env var automatically)
+
+### Option 2: Native Python Deployment
+If you prefer not to use Docker, you can deploy using Render's native Python environment.
+
+1. **Blueprint Deployment**:
+   - Connect your repository via the Render **Blueprints** dashboard.
+   - Select the `documind-rag-native` service.
+   - Provide your `GROQ_API_KEY` and click **Approve**.
+
+2. **Manual Web Service Deployment**:
+   - Click **New** -> **Web Service**.
+   - Connect your repository.
+   - Choose **Python** as the runtime.
+   - Configure the following settings:
+     - **Build Command**: `pip install -r requirements.txt`
+     - **Start Command**: `streamlit run app.py --server.port $PORT --server.address 0.0.0.0`
+   - Add the following environment variables under the **Advanced** section:
+     - `GROQ_API_KEY`: `your_groq_api_key`
+     - `PYTHON_VERSION`: `3.10.12`
+

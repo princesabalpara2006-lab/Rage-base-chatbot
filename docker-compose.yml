@@ -1,0 +1,13 @@
+services:
+  rag-chatbot:
+    container_name: rag-chatbot-app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    volumes:
+      - ./uploads:/app/uploads
+    restart: unless-stopped
